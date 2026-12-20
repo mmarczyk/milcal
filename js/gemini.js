@@ -2,13 +2,13 @@
 const Gemini = (() => {
   const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-  async function generate(prompt, { apiKey, model = 'gemini-2.0-flash' } = {}) {
+  async function generate(prompt, { apiKey, model = 'gemini-2.5-flash' } = {}) {
     if (!apiKey) throw new Error('Brak klucza API Gemini. Ustaw go w Ustawieniach ⚙');
 
     const url = `${BASE}/${model}:generateContent?key=${apiKey}`;
     const body = {
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+      generationConfig: { temperature: 0.7, maxOutputTokens: 8192 }
     };
 
     const res = await fetch(url, {

@@ -6,7 +6,7 @@ const App = (() => {
   // ── State ────────────────────────────────────────
   let _settings = {
     apiKey:  '',
-    model:   'gemini-2.0-flash',
+    model:   'gemini-2.5-flash',
     name:    'Żołnierz',
     notif:   false
   };
@@ -18,6 +18,9 @@ const App = (() => {
   async function boot() {
     const saved = await DB.get('settings');
     if (saved) Object.assign(_settings, saved);
+    // Migrate retired models saved in older versions
+    const MODEL_MAP = { 'gemini-2.0-flash': 'gemini-2.5-flash', 'gemini-1.5-pro': 'gemini-2.5-pro' };
+    if (MODEL_MAP[_settings.model]) _settings.model = MODEL_MAP[_settings.model];
 
     renderSettings();
     await renderDashboard();
@@ -313,7 +316,7 @@ const App = (() => {
   // ── Settings ─────────────────────────────────────
   function renderSettings() {
     document.getElementById('set-api-key').value = _settings.apiKey ?? '';
-    document.getElementById('set-model').value   = _settings.model  ?? 'gemini-2.0-flash';
+    document.getElementById('set-model').value   = _settings.model  ?? 'gemini-2.5-flash';
     document.getElementById('set-name').value    = _settings.name   ?? '';
     document.getElementById('set-notif').checked = _settings.notif  ?? false;
   }
