@@ -237,22 +237,28 @@ const App = (() => {
     goTo('workout');
   }
 
-  function renderWarmup(warmup) {
-    if (!warmup?.length) return '';
-    const total = warmup.reduce((s, w) => s + (w.duration_sec || 30), 0);
+  const PARTS = {
+    warmup:   { title: '🔥 Rozgrzewka',  start: '▶ Start rozgrzewki', short: 'Rozgrzewka',  done: 'Rozgrzewka zrobiona! Czas na serie 💪' },
+    cooldown: { title: '🧘 Schładzanie', start: '▶ Start schładzania', short: 'Schładzanie', done: 'Schładzanie zrobione! Dobra robota 🎖' }
+  };
+
+  function renderPart(items, part) {
+    if (!items?.length) return '';
+    const P = PARTS[part];
+    const total = items.reduce((s, w) => s + (w.duration_sec || 30), 0);
     return `
       <div class="ex-tracker warmup-card">
-        <div class="ex-tracker-name">🔥 Rozgrzewka</div>
-        <div class="ex-tracker-target">${warmup.length} ćwiczeń · ok. ${Math.ceil(total / 60)} min</div>
-        <button class="btn btn-primary w-full" style="margin:.6rem 0" onclick="App.startWarmup()">▶ Start rozgrzewki</button>
-        ${warmup.map((w, wi) => `
+        <div class="ex-tracker-name">${P.title}</div>
+        <div class="ex-tracker-target">${items.length} ćwiczeń · ok. ${Math.ceil(total / 60)} min</div>
+        <button class="btn btn-primary w-full" style="margin:.6rem 0" onclick="App.startWarmup('${part}')">${P.start}</button>
+        ${items.map((w, wi) => `
           <div class="exercise-item">
             <div class="ex-main">
               ${Anim.html(w, { size: 84 })}
               <div><div class="ex-name">${w.emoji ?? ''} ${w.name}</div>
                    <div class="ex-desc">${w.duration_sec || 30} s</div></div>
             </div>
-            <button class="set-btn" id="warm-${wi}" onclick="App.startWarm(${wi})" aria-label="Start: ${w.name}">▶</button>
+            <button class="set-btn" id="${part}-${wi}" onclick="App.startWarm('${part}',${wi})" aria-label="Start: ${w.name}">▶</button>
           </div>`).join('')}
       </div>`;
   }
@@ -260,7 +266,7 @@ const App = (() => {
   function renderExerciseTrackers(session) {
     const exercises = session.exercises;
     const list = document.getElementById('exercise-list');
-    list.innerHTML = renderWarmup(session.warmup) + exercises.map((ex, ei) => `
+    list.innerHTML = renderPart(session.warmup, 'warmup') + exercises.map((ex, ei) => `
       <div class="ex-tracker">
         <div class="ex-tracker-header">
           <div>
@@ -278,7 +284,7 @@ const App = (() => {
               ${si + 1}
             </button>`).join('')}
         </div>
-      </div>`).join('');
+      </div>`).join('') + renderPart(session.cooldown, 'cooldown');
   }
 
   function toggleSet(ei, si) {
@@ -326,7 +332,7 @@ const App = (() => {
     if (document.visibilityState === 'visible' && _st) holdScreen(true);
   });
 
-  const btnId = (kind, a, b) => kind === 'warm' ? `warm-${a}` : `set-${a}-${b}`;
+  const btnId = (kind, a, b) => kind === 'warm' ? `${a}-${b}` : `set-${a}-${b}`;
 
   function setActiveBtn(id) {
     document.querySelectorAll('.set-btn.active').forEach(b => b.classList.remove('active'));
@@ -370,58 +376,58 @@ const App = (() => {
   }
 
   // ── Warm-up ──
-  const warmItem = wi => Workout.getSession()?.warmup?.[wi];
+  const warmItem = (part, wi) => Workout.getSession()?.[part]?.[wi];
   const warmSec  = w => w?.duration_sec > 0 ? w.duration_sec : 30;
 
-  function setWarmBtn(wi, done) {
-    const b = document.getElementById(`warm-${wi}`);
+  function setWarmBtn(part, wi, done) {
+    const b = document.getElementById(`${part}-${wi}`);
     if (!b) return;
     b.classList.toggle('done', done);
     b.textContent = done ? '✓' : '▶';
   }
 
   /** Run the whole warm-up one item after another. */
-  function startWarmup() {
-    const w = Workout.getSession()?.warmup ?? [];
+  function startWarmup(part = 'warmup') {
+    const w = Workout.getSession()?.[part] ?? [];
     if (!w.length) return;
     let wi = w.findIndex(x => !x.done);
-    if (wi === -1) { w.forEach((x, i) => { x.done = false; setWarmBtn(i, false); }); wi = 0; }
-    startWarm(wi, true);
+    if (wi === -1) { w.forEach((x, i) => { x.done = false; setWarmBtn(part, i, false); }); wi = 0; }
+    startWarm(part, wi, true);
   }
 
   /** Start a single warm-up item (tap again on a finished one to undo). */
-  function startWarm(wi, auto = false) {
-    const w = warmItem(wi);
+  function startWarm(part, wi, auto = false) {
+    const w = warmItem(part, wi);
     if (!w) return;
     if (w.done && !auto) {
-      w.done = false; setWarmBtn(wi, false);
-      if (_st?.kind === 'warm' && _st.wi === wi) stopTimer();
+      w.done = false; setWarmBtn(part, wi, false);
+      if (_st?.kind === 'warm' && _st.part === part && _st.wi === wi) stopTimer();
       return;
     }
-    beginTimer(btnId('warm', wi));
-    _st = { kind: 'warm', wi, auto };
+    beginTimer(btnId('warm', part, wi));
+    _st = { kind: 'warm', part, wi, auto };
     enterMode('prep', { total: PREP_SEC });
   }
 
   function finishWarm(autoEnd) {
-    const wi = _st.wi, auto = _st.auto;
-    const w = warmItem(wi);
+    const { part, wi, auto } = _st;
+    const w = warmItem(part, wi);
     if (!w) return stopTimer();
     w.done = true;
     w.set_time = _st.mode === 'work' ? (autoEnd ? warmSec(w) : Math.round((Date.now() - _st.t0) / 1000)) : 0;
-    setWarmBtn(wi, true);
+    setWarmBtn(part, wi, true);
     setActiveBtn(null);
 
-    const all  = Workout.getSession().warmup;
+    const all  = Workout.getSession()[part];
     const next = all.findIndex((x, i) => i > wi && !x.done);
     if (autoEnd) { beep(660, 400); buzz(300); }
     if (auto && next !== -1) {
-      beginTimer(btnId('warm', next));
-      _st = { kind: 'warm', wi: next, auto: true };
+      beginTimer(btnId('warm', part, next));
+      _st = { kind: 'warm', part, wi: next, auto: true };
       return enterMode('prep', { total: PREP_SEC });
     }
     stopTimer();
-    if (!all.some(x => !x.done)) toast('Rozgrzewka zrobiona! Czas na serie 💪', 4000);
+    if (!all.some(x => !x.done)) toast(PARTS[part].done, 4000);
   }
 
   // ── Exercise sets ──
@@ -445,7 +451,7 @@ const App = (() => {
   /** "Start now" during the get-ready countdown. */
   function skipPrep() {
     if (_st?.mode !== 'prep') return;
-    const ex = _st.kind === 'warm' ? warmItem(_st.wi) : Workout.getSession()?.exercises[_st.ei];
+    const ex = _st.kind === 'warm' ? warmItem(_st.part, _st.wi) : Workout.getSession()?.exercises[_st.ei];
     enterMode('work', { total: _st.kind === 'warm' ? warmSec(ex) : ex.duration_sec });
   }
 
@@ -488,7 +494,7 @@ const App = (() => {
     const el   = document.getElementById('set-timer');
     const sess = Workout.getSession();
     const warm = _st.kind === 'warm';
-    const ex   = warm ? sess?.warmup?.[_st.wi] : sess?.exercises[_st.ei];
+    const ex   = warm ? sess?.[_st.part]?.[_st.wi] : sess?.exercises[_st.ei];
     if (!el || !ex) return stopTimer();
 
     const elapsed   = (Date.now() - _st.t0) / 1000;
@@ -517,7 +523,7 @@ const App = (() => {
     }
 
     const where = warm
-      ? `Rozgrzewka ${_st.wi + 1}/${sess.warmup.length}`
+      ? `${PARTS[_st.part].short} ${_st.wi + 1}/${sess[_st.part].length}`
       : `seria ${_st.si + 1}/${ex.sets}`;
     const dur = warm ? warmSec(ex) : ex.duration_sec;
     let label, time, sub, btns, pct = null;
@@ -544,7 +550,7 @@ const App = (() => {
 
     // Rebuild the DOM only when the phase changes; otherwise just update
     // time/bar, so buttons stay tappable between ticks.
-    const key = `${_st.kind}-${_st.mode}-${warm ? _st.wi : _st.ei + '.' + _st.si}`;
+    const key = `${_st.kind}-${_st.mode}-${warm ? _st.part + _st.wi : _st.ei + '.' + _st.si}`;
     el.className = `set-timer st-${_st.mode}`;
     if (el._key !== key) {
       el.innerHTML = `

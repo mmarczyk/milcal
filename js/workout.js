@@ -39,6 +39,10 @@ const Workout = (() => {
         name: w.name, emoji: w.emoji, duration_sec: w.duration_sec,
         done: false, set_time: null
       })),
+      cooldown: (plan.cooldown ?? []).map(w => ({
+        name: w.name, emoji: w.emoji, duration_sec: w.duration_sec,
+        done: false, set_time: null
+      })),
       exercises: plan.exercises.map(ex => ({
         name:     ex.name,
         emoji:    ex.emoji,

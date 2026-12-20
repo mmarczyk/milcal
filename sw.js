@@ -1,5 +1,5 @@
 /* Service Worker — offline cache */
-const CACHE = 'milcal-v10';
+const CACHE = 'milcal-v11';
 const STATIC = [
   './',
   './index.html',
