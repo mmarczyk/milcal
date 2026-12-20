@@ -159,7 +159,7 @@ const App = (() => {
 
       // Strip markdown fences if present
       const jsonStr = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-      const plan    = JSON.parse(jsonStr);
+      const plan    = Workout.normalizePlan(JSON.parse(jsonStr));
 
       Workout.loadPlan(plan);
       _pendingPlan = plan;
@@ -190,7 +190,7 @@ const App = (() => {
             <div class="ex-desc">${ex.tip ?? ''}</div>
           </div>
         </div>
-        <div class="ex-sets">${ex.sets}×${ex.reps}<br><span style="color:var(--muted);font-size:.7rem">${ex.rest_sec}s odpocz.</span></div>
+        <div class="ex-sets">${ex.sets}×${Workout.isTimed(ex) ? ex.duration_sec + ' s' : ex.reps}<br><span style="color:var(--muted);font-size:.7rem">${ex.rest_sec}s odpocz.</span></div>
       </div>`).join('');
 
     container.innerHTML = `
@@ -244,7 +244,7 @@ const App = (() => {
           <div>
             <div class="ex-visual">${Anim.html(ex, { size: 200 }) || ex.emoji}</div>
             <div class="ex-tracker-name">${ex.name}</div>
-            <div class="ex-tracker-target">${ex.sets} serie × ${ex.reps} powt. · ${ex.rest_sec}s przerwy</div>
+            <div class="ex-tracker-target">${ex.sets} serie × ${Workout.isTimed(ex) ? ex.duration_sec + ' s (na czas)' : ex.reps + ' powt.'} · ${ex.rest_sec}s przerwy</div>
           </div>
         </div>
         ${ex.tip ? `<p class="muted" style="font-size:.8rem;margin-bottom:.5rem">${ex.tip}</p>` : ''}
@@ -315,7 +315,7 @@ const App = (() => {
       'chart-progress',
       prog.map(p => formatDate(p.date)),
       prog.map(p => p.reps),
-      name
+      prog.some(p => p.timed) ? `${name} (łącznie sekund)` : name
     );
   }
 

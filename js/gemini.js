@@ -50,6 +50,7 @@ Odpowiedz TYLKO i wyłącznie poprawnym JSON (bez markdown, bez komentarzy):
       "anim": "pushup",
       "sets": 3,
       "reps": 10,
+      "duration_sec": null,
       "rest_sec": 60,
       "tip": "Krótka wskazówka techniczna"
     }
@@ -59,6 +60,8 @@ Odpowiedz TYLKO i wyłącznie poprawnym JSON (bez markdown, bez komentarzy):
   ],
   "motivation": "Krótkie wojskowe motto na dziś"
 }
+
+Dla ćwiczeń wykonywanych NA CZAS (deska, deska boczna, utrzymywanie pozycji) ustaw "duration_sec" (np. 30-60) i "reps": 1. Dla pozostałych ćwiczeń zostaw "duration_sec": null i podaj "reps".
 
 Pole "anim" to animacja pokazywana użytkownikowi. Wybierz JEDNĄ wartość z listy: ${ANIM_IDS()} — tę, która najlepiej pasuje do ćwiczenia, albo pomiń pole, jeśli żadna nie pasuje. Preferuj ćwiczenia, do których pasuje któraś animacja. Nazwa ćwiczenia ma być prosta i jednoznaczna (np. "Pompki", "Przysiady", "Wykroki").
 

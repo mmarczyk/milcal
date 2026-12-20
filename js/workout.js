@@ -11,6 +11,23 @@ const Workout = (() => {
 
   function getPlan() { return _plan; }
 
+  const isTimed = ex => Number(ex?.duration_sec) > 0;
+
+  /* Isometric exercises (plank etc.) are done for time, not reps.
+     Fix plans where the model returned reps instead of duration_sec. */
+  function normalizePlan(plan) {
+    for (const ex of plan?.exercises ?? []) {
+      if (isTimed(ex)) { ex.duration_sec = Math.round(ex.duration_sec); continue; }
+      const id = typeof Anim !== 'undefined' ? Anim.resolve(ex) : null;
+      if (id === 'plank' || id === 'sideplank') {
+        const n = Number(ex.reps) || 0;
+        ex.duration_sec = n >= 10 ? n : 30;   // reps<10 can't be seconds
+        ex.reps = 1;
+      }
+    }
+    return plan;
+  }
+
   function startSession(plan) {
     _plan    = plan;
     _elapsed = 0;
@@ -24,6 +41,7 @@ const Workout = (() => {
         anim:     ex.anim,
         sets:     ex.sets,
         reps:     ex.reps,
+        duration_sec: ex.duration_sec,
         rest_sec: ex.rest_sec,
         tip:      ex.tip,
         done:     Array(ex.sets).fill(false)  // which sets completed
@@ -55,7 +73,7 @@ const Workout = (() => {
 
     const totalReps = _session.exercises.reduce((sum, ex) => {
       const doneSets = ex.done.filter(Boolean).length;
-      return sum + doneSets * ex.reps;
+      return sum + (isTimed(ex) ? 0 : doneSets * ex.reps);
     }, 0);
 
     const completedExercises = _session.exercises.filter(ex =>
@@ -144,13 +162,15 @@ const Workout = (() => {
       const ex = w.exercises.find(e => e.name === exerciseName);
       return {
         date:  w.date,
-        reps:  (ex?.done?.filter(Boolean).length ?? 0) * (ex?.reps ?? 0)
+        timed: isTimed(ex),
+        // timed exercises: total seconds held; others: total reps
+        reps:  (ex?.done?.filter(Boolean).length ?? 0) * (isTimed(ex) ? ex.duration_sec : (ex?.reps ?? 0))
       };
     });
   }
 
   return {
-    loadPlan, getPlan,
+    loadPlan, getPlan, normalizePlan, isTimed,
     startSession, toggleSet, finishSession, getSession,
     computeStreak, weeklyReps, exerciseProgress
   };
