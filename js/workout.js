@@ -96,6 +96,14 @@ const Workout = (() => {
 
   function getSession() { return _session; }
 
+  /* Remember how long a set took (seconds) */
+  function recordSetTime(ei, si, sec) {
+    const ex = _session?.exercises[ei];
+    if (!ex) return;
+    ex.set_times = ex.set_times ?? Array(ex.sets).fill(null);
+    ex.set_times[si] = sec;
+  }
+
   /* Compute streak from sorted workout dates */
   function computeStreak(workouts) {
     if (!workouts.length) return { current: 0, best: 0 };
@@ -171,7 +179,7 @@ const Workout = (() => {
 
   return {
     loadPlan, getPlan, normalizePlan, isTimed,
-    startSession, toggleSet, finishSession, getSession,
+    startSession, toggleSet, finishSession, getSession, recordSetTime,
     computeStreak, weeklyReps, exerciseProgress
   };
 })();

@@ -230,6 +230,7 @@ const App = (() => {
     const plan = Workout.getPlan();
     if (!plan) { toast('Brak planu treningu'); return; }
 
+    stopTimer();
     const session = Workout.startSession(plan);
     document.getElementById('workout-name').textContent = plan.name;
     renderExerciseTrackers(session.exercises);
@@ -252,7 +253,7 @@ const App = (() => {
           <span class="set-label">Serie:</span>
           ${Array.from({ length: ex.sets }, (_, si) => `
             <button class="set-btn" id="set-${ei}-${si}"
-              onclick="App.toggleSet(${ei},${si})">
+              onclick="App.startSet(${ei},${si})">
               ${si + 1}
             </button>`).join('')}
         </div>
@@ -265,8 +266,205 @@ const App = (() => {
     if (btn) btn.classList.toggle('done');
   }
 
+  // ── Set & rest timer ─────────────────────────────
+  const PREP_SEC = 5;          // get-into-position countdown for timed exercises
+  let _st = null;              // { mode: 'prep'|'work'|'rest', ei, si, t0, total }
+  let _stIv = null;
+  let _audio = null;
+  let _lastBeep = -1;
+  let _wakeLock = null;
+
+  const fmtClock = s => {
+    s = Math.max(0, Math.ceil(s));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  function beep(freq = 880, ms = 150) {
+    try {
+      _audio ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (_audio.state === 'suspended') _audio.resume();
+      const o = _audio.createOscillator(), g = _audio.createGain();
+      o.frequency.value = freq; g.gain.value = 0.15;
+      o.connect(g); g.connect(_audio.destination);
+      o.start(); o.stop(_audio.currentTime + ms / 1000);
+    } catch { /* audio unavailable */ }
+  }
+  const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+
+  async function holdScreen(on) {
+    try {
+      if (on && !_wakeLock && navigator.wakeLock) {
+        _wakeLock = await navigator.wakeLock.request('screen');
+        _wakeLock.addEventListener('release', () => { _wakeLock = null; });
+      } else if (!on && _wakeLock) {
+        await _wakeLock.release(); _wakeLock = null;
+      }
+    } catch { /* not supported / denied */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && _st) holdScreen(true);
+  });
+
+  function setActiveBtn(ei, si) {
+    document.querySelectorAll('.set-btn.active').forEach(b => b.classList.remove('active'));
+    if (ei != null) document.getElementById(`set-${ei}-${si}`)?.classList.add('active');
+  }
+
+  /** First unfinished set, scanning from exercise `from` (wraps around). */
+  function nextSet(from = 0) {
+    const s = Workout.getSession();
+    if (!s) return null;
+    const n = s.exercises.length;
+    for (let k = 0; k < n; k++) {
+      const ei = (from + k) % n;
+      const si = s.exercises[ei].done.findIndex(d => !d);
+      if (si !== -1) return { ei, si, ex: s.exercises[ei] };
+    }
+    return null;
+  }
+
+  function stopTimer() {
+    clearInterval(_stIv); _stIv = null; _st = null;
+    setActiveBtn(null);
+    const st = document.getElementById('set-timer');
+    if (st) { st.classList.add('hidden'); st._key = null; }
+    holdScreen(false);
+  }
+
+  function enterMode(mode, extra = {}) {
+    _st = { ..._st, mode, t0: Date.now(), ...extra };
+    _lastBeep = -1;
+    clearInterval(_stIv);
+    _stIv = setInterval(tick, 250);
+    tick();
+  }
+
+  /** Tap on a set: start its timer (or undo if the set is already done). */
+  function startSet(ei, si) {
+    const ex = Workout.getSession()?.exercises[ei];
+    if (!ex) return;
+
+    if (ex.done[si]) {                         // undo a finished set
+      toggleSet(ei, si);
+      if (_st && _st.ei === ei && _st.si === si) stopTimer();
+      return;
+    }
+
+    beep(0.001, 1);                            // unlock audio on this user gesture
+    holdScreen(true);
+    setActiveBtn(ei, si);
+    document.getElementById('set-timer').classList.remove('hidden');
+    _st = { ei, si };
+    if (Workout.isTimed(ex)) enterMode('prep', { total: PREP_SEC });
+    else                     enterMode('work', { total: null });
+  }
+
+  /** Finish the running set (button or when a timed set reaches 0). */
+  function finishSet(auto = false) {
+    if (!_st || (_st.mode !== 'work' && _st.mode !== 'prep')) return;
+    const { ei, si } = _st;
+    const ex = Workout.getSession()?.exercises[ei];
+    if (!ex) return stopTimer();
+
+    const elapsed = Math.round((Date.now() - _st.t0) / 1000);
+    const sec = (_st.mode === 'prep') ? 0
+      : (auto && _st.total) ? _st.total : elapsed;
+    if (!ex.done[si]) toggleSet(ei, si);
+    Workout.recordSetTime(ei, si, sec);
+    setActiveBtn(null);
+
+    if (!nextSet()) {                          // whole workout done
+      beep(660, 400); buzz([200, 100, 200]);
+      stopTimer();
+      toast('Wszystkie serie zrobione! Zakończ trening ✓', 4000);
+      return;
+    }
+    if (auto) { beep(660, 500); buzz(400); }
+    if (!(ex.rest_sec > 0)) return stopTimer();
+    enterMode('rest', { total: ex.rest_sec, ei, si });
+  }
+
+  /** Skip rest (or jump straight to the next set). */
+  function skipRest() {
+    const n = nextSet(_st?.ei ?? 0);
+    stopTimer();
+    if (n) startSet(n.ei, n.si);
+  }
+
+  function tick() {
+    if (!_st) return;
+    const el = document.getElementById('set-timer');
+    const ex = Workout.getSession()?.exercises[_st.ei];
+    if (!el || !ex) return stopTimer();
+
+    const elapsed = (Date.now() - _st.t0) / 1000;
+    const timedWork = _st.mode === 'work' && _st.total;
+    const countdown = _st.mode !== 'work' || timedWork;
+    const remaining = countdown ? _st.total - elapsed : null;
+
+    // beeps in the last 3 seconds of any countdown
+    if (countdown) {
+      const r = Math.ceil(remaining);
+      if (r >= 1 && r <= 3 && r !== _lastBeep) { _lastBeep = r; beep(760, 90); buzz(40); }
+    }
+
+    if (countdown && remaining <= 0) {
+      if (_st.mode === 'prep') { beep(1000, 300); return enterMode('work', { total: ex.duration_sec }); }
+      if (_st.mode === 'work') return finishSet(true);
+      // rest over
+      beep(1000, 300); buzz([200, 100, 200]);
+      const n = nextSet(_st.ei);
+      stopTimer();
+      toast(n ? `Odpoczynek skończony — ${n.ex.name}, seria ${n.si + 1}` : 'Odpoczynek skończony', 4000);
+      return;
+    }
+
+    const setLabel = `seria ${_st.si + 1}/${ex.sets}`;
+    let label, time, sub, btns, pct = null;
+    if (_st.mode === 'prep') {
+      label = `🎯 Przygotuj się — ${ex.name}`;
+      time  = fmtClock(remaining);
+      sub   = `${setLabel} · za chwilę: ${ex.duration_sec} s`;
+      btns  = `<button class="btn btn-success" onclick="App.finishSet()">Start teraz</button>`;
+      pct   = elapsed / _st.total;
+    } else if (_st.mode === 'work') {
+      label = `${ex.emoji ?? '💪'} ${ex.name}`;
+      time  = fmtClock(timedWork ? remaining : elapsed);
+      sub   = timedWork ? `${setLabel} · utrzymaj ${ex.duration_sec} s` : `${setLabel} · cel: ${ex.reps} powt.`;
+      btns  = `<button class="btn btn-success" onclick="App.finishSet()">✓ Zakończ serię</button>`;
+      pct   = timedWork ? elapsed / _st.total : null;
+    } else {
+      const n = nextSet(_st.ei);
+      label = '😮‍💨 Odpoczynek';
+      time  = fmtClock(remaining);
+      sub   = n ? `Następna: ${n.ex.name}, seria ${n.si + 1}/${n.ex.sets}` : '';
+      btns  = `<button class="btn btn-primary" onclick="App.skipRest()">Pomiń ▶</button>`;
+      pct   = elapsed / _st.total;
+    }
+
+    // Rebuild the DOM only when the phase changes; otherwise just update
+    // time/bar, so buttons stay tappable between ticks.
+    const key = `${_st.mode}-${_st.ei}-${_st.si}`;
+    el.className = `set-timer st-${_st.mode}`;
+    if (el._key !== key) {
+      el.innerHTML = `
+        <div class="st-top">
+          <div class="st-info"><div class="st-label"></div><div class="st-sub"></div></div>
+          <div class="st-time"></div>
+        </div>
+        <div class="st-bar"><i></i></div>
+        <div class="st-actions">${btns}<button class="btn btn-ghost" onclick="App.cancelTimer()" aria-label="Anuluj">✕</button></div>`;
+      el._key = key;
+    }
+    el.querySelector('.st-label').textContent = label;
+    el.querySelector('.st-sub').textContent   = sub;
+    el.querySelector('.st-time').textContent  = time;
+    el.querySelector('.st-bar i').style.width = `${pct == null ? 0 : Math.min(100, pct * 100).toFixed(1)}%`;
+  }
+
   async function finishWorkout() {
     if (!confirm('Zakończyć trening?')) return;
+    stopTimer();
     const record = await Workout.finishSession();
     if (!record) return;
 
@@ -399,7 +597,7 @@ const App = (() => {
 
   return {
     goTo, generateWorkout, startWorkout,
-    toggleSet, finishWorkout,
+    toggleSet, startSet, finishSet, skipRest, cancelTimer: stopTimer, finishWorkout,
     saveSettings, clearData, updateProgressChart
   };
 })();

@@ -358,3 +358,30 @@ select option { background: var(--bg2); }
 .ex-main { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .ex-visual .anim-svg { display: block; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) { .anim-svg animate { display: none; } }
+
+/* ── SET / REST TIMER ────────────────────────────── */
+.set-timer {
+  flex-shrink: 0; background: var(--bg3);
+  border-top: 2px solid var(--primary);
+  padding: .6rem 1rem .7rem;
+  display: flex; flex-direction: column; gap: .4rem;
+}
+.set-timer.hidden { display: none; }
+.set-timer.st-rest { border-top-color: #42a5f5; }
+.set-timer.st-prep { border-top-color: #ffb300; }
+.st-top { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.st-info { min-width: 0; }
+.st-label { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-sub { font-size: .78rem; color: var(--muted); }
+.st-time { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+.st-rest .st-time { color: #42a5f5; }
+.st-prep .st-time { color: #ffb300; }
+.st-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.st-bar i { display: block; height: 100%; background: var(--accent); transition: width .25s linear; }
+.st-rest .st-bar i { background: #42a5f5; }
+.st-prep .st-bar i { background: #ffb300; }
+.st-actions { display: flex; gap: .5rem; }
+.st-actions .btn { flex: 1; }
+.st-actions .btn-ghost { flex: 0 0 3rem; background: transparent; border: 1px solid var(--border); color: var(--muted); }
+.set-btn.active { border-color: var(--accent); color: var(--accent); animation: set-pulse 1.2s ease-in-out infinite; }
+@keyframes set-pulse { 50% { box-shadow: 0 0 0 4px rgba(139,195,74,.25); } }
