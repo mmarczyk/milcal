@@ -30,6 +30,25 @@ const Anim = (() => {
           lElbow:[84,52], lHand:[72,70], rElbow:[116,52], rHand:[128,70] }
       ]
     },
+    bend: {
+      lines: [['neck','hip'],['hip','knee'],['knee','foot'],['neck','elbow'],['elbow','hand']],
+      frames: [
+        { head:[95,18], neck:[95,30], hip:[95,56], knee:[97,80], foot:[95,102], elbow:[96,44], hand:[97,60] },
+        { head:[126,78], neck:[115,70], hip:[90,56], knee:[93,80], foot:[93,102], elbow:[118,86], hand:[120,101] }
+      ]
+    },
+    sidebend: {
+      lines: [['neck','hip'],['hip','lKnee'],['lKnee','lFoot'],['hip','rKnee'],['rKnee','rFoot'],
+              ['neck','lElbow'],['lElbow','lHand'],['neck','rElbow'],['rElbow','rHand']],
+      frames: [
+        { head:[76,30], neck:[86,38], hip:[100,64], lKnee:[96,84], lFoot:[95,102], rKnee:[104,84], rFoot:[105,102],
+          lElbow:[78,24], lHand:[68,12], rElbow:[86,22], rHand:[76,10] },
+        { head:[100,18], neck:[100,32], hip:[100,64], lKnee:[96,84], lFoot:[95,102], rKnee:[104,84], rFoot:[105,102],
+          lElbow:[94,16], lHand:[98,4], rElbow:[106,16], rHand:[102,4] },
+        { head:[124,30], neck:[114,38], hip:[100,64], lKnee:[96,84], lFoot:[95,102], rKnee:[104,84], rFoot:[105,102],
+          lElbow:[114,22], lHand:[124,10], rElbow:[122,24], rHand:[132,12] }
+      ]
+    },
     plank: {
       lines: [['neck','hip'],['hip','knee'],['knee','foot'],['neck','elbow'],['elbow','hand']],
       frames: [
@@ -152,6 +171,8 @@ const Anim = (() => {
     [/burpee/, 'burpee'],
     [/pompk\w*.*kolan|kolan.*pompk|knee.*push/, 'kneepushup'],
     [/pompk|push.?up/, 'pushup'],
+    [/sklon\w* (boczn|w bok)|side bend/, 'sidebend'],
+    [/sklon|toe touch|forward bend/, 'bend'],
     [/krazen\w* (ramion|ramie|rak)|arm circle|wymach\w* ram/, 'armcircles'],
     [/podciag|pull.?up|chin.?up/, 'pullup'],
     [/\bdip|poreczy/, 'dips'],
