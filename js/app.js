@@ -21,7 +21,7 @@ const App = (() => {
     // Migrate retired models saved in older versions
     const MODEL_MAP = {
       'gemini-1.5-pro': 'gemini-3.5-flash-lite', 'gemini-2.0-flash': 'gemini-3.5-flash-lite',
-      'gemini-3.5-flash-lite': 'gemini-3.5-flash-lite', 'gemini-2.5-pro': 'gemini-3.5-flash-lite'
+      'gemini-2.5-flash': 'gemini-3.5-flash-lite', 'gemini-2.5-pro': 'gemini-3.5-flash-lite'
     };
     if (MODEL_MAP[_settings.model]) _settings.model = MODEL_MAP[_settings.model];
 
