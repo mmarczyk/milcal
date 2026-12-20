@@ -35,6 +35,10 @@ const Workout = (() => {
       planName:  plan.name,
       startedAt: new Date().toISOString(),
       date:      new Date().toISOString().split('T')[0],
+      warmup: (plan.warmup ?? []).map(w => ({
+        name: w.name, emoji: w.emoji, duration_sec: w.duration_sec,
+        done: false, set_time: null
+      })),
       exercises: plan.exercises.map(ex => ({
         name:     ex.name,
         emoji:    ex.emoji,

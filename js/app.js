@@ -233,13 +233,34 @@ const App = (() => {
     stopTimer();
     const session = Workout.startSession(plan);
     document.getElementById('workout-name').textContent = plan.name;
-    renderExerciseTrackers(session.exercises);
+    renderExerciseTrackers(session);
     goTo('workout');
   }
 
-  function renderExerciseTrackers(exercises) {
+  function renderWarmup(warmup) {
+    if (!warmup?.length) return '';
+    const total = warmup.reduce((s, w) => s + (w.duration_sec || 30), 0);
+    return `
+      <div class="ex-tracker warmup-card">
+        <div class="ex-tracker-name">🔥 Rozgrzewka</div>
+        <div class="ex-tracker-target">${warmup.length} ćwiczeń · ok. ${Math.ceil(total / 60)} min</div>
+        <button class="btn btn-primary w-full" style="margin:.6rem 0" onclick="App.startWarmup()">▶ Start rozgrzewki</button>
+        ${warmup.map((w, wi) => `
+          <div class="exercise-item">
+            <div class="ex-main">
+              ${Anim.html(w, { size: 84 })}
+              <div><div class="ex-name">${w.emoji ?? ''} ${w.name}</div>
+                   <div class="ex-desc">${w.duration_sec || 30} s</div></div>
+            </div>
+            <button class="set-btn" id="warm-${wi}" onclick="App.startWarm(${wi})" aria-label="Start: ${w.name}">▶</button>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  function renderExerciseTrackers(session) {
+    const exercises = session.exercises;
     const list = document.getElementById('exercise-list');
-    list.innerHTML = exercises.map((ex, ei) => `
+    list.innerHTML = renderWarmup(session.warmup) + exercises.map((ex, ei) => `
       <div class="ex-tracker">
         <div class="ex-tracker-header">
           <div>
@@ -267,8 +288,8 @@ const App = (() => {
   }
 
   // ── Set & rest timer ─────────────────────────────
-  const PREP_SEC = 5;          // get-into-position countdown for timed exercises
-  let _st = null;              // { mode: 'prep'|'work'|'rest', ei, si, t0, total }
+  const PREP_SEC = 5;          // get-into-position countdown before timed work
+  let _st = null;              // { kind:'ex'|'warm', mode:'prep'|'work'|'rest', ei,si | wi, t0, total, auto }
   let _stIv = null;
   let _audio = null;
   let _lastBeep = -1;
@@ -305,9 +326,11 @@ const App = (() => {
     if (document.visibilityState === 'visible' && _st) holdScreen(true);
   });
 
-  function setActiveBtn(ei, si) {
+  const btnId = (kind, a, b) => kind === 'warm' ? `warm-${a}` : `set-${a}-${b}`;
+
+  function setActiveBtn(id) {
     document.querySelectorAll('.set-btn.active').forEach(b => b.classList.remove('active'));
-    if (ei != null) document.getElementById(`set-${ei}-${si}`)?.classList.add('active');
+    if (id) document.getElementById(id)?.classList.add('active');
   }
 
   /** First unfinished set, scanning from exercise `from` (wraps around). */
@@ -339,6 +362,69 @@ const App = (() => {
     tick();
   }
 
+  function beginTimer(id) {
+    beep(0.001, 1);                            // unlock audio on this user gesture
+    holdScreen(true);
+    setActiveBtn(id);
+    document.getElementById('set-timer').classList.remove('hidden');
+  }
+
+  // ── Warm-up ──
+  const warmItem = wi => Workout.getSession()?.warmup?.[wi];
+  const warmSec  = w => w?.duration_sec > 0 ? w.duration_sec : 30;
+
+  function setWarmBtn(wi, done) {
+    const b = document.getElementById(`warm-${wi}`);
+    if (!b) return;
+    b.classList.toggle('done', done);
+    b.textContent = done ? '✓' : '▶';
+  }
+
+  /** Run the whole warm-up one item after another. */
+  function startWarmup() {
+    const w = Workout.getSession()?.warmup ?? [];
+    if (!w.length) return;
+    let wi = w.findIndex(x => !x.done);
+    if (wi === -1) { w.forEach((x, i) => { x.done = false; setWarmBtn(i, false); }); wi = 0; }
+    startWarm(wi, true);
+  }
+
+  /** Start a single warm-up item (tap again on a finished one to undo). */
+  function startWarm(wi, auto = false) {
+    const w = warmItem(wi);
+    if (!w) return;
+    if (w.done && !auto) {
+      w.done = false; setWarmBtn(wi, false);
+      if (_st?.kind === 'warm' && _st.wi === wi) stopTimer();
+      return;
+    }
+    beginTimer(btnId('warm', wi));
+    _st = { kind: 'warm', wi, auto };
+    enterMode('prep', { total: PREP_SEC });
+  }
+
+  function finishWarm(autoEnd) {
+    const wi = _st.wi, auto = _st.auto;
+    const w = warmItem(wi);
+    if (!w) return stopTimer();
+    w.done = true;
+    w.set_time = _st.mode === 'work' ? (autoEnd ? warmSec(w) : Math.round((Date.now() - _st.t0) / 1000)) : 0;
+    setWarmBtn(wi, true);
+    setActiveBtn(null);
+
+    const all  = Workout.getSession().warmup;
+    const next = all.findIndex((x, i) => i > wi && !x.done);
+    if (autoEnd) { beep(660, 400); buzz(300); }
+    if (auto && next !== -1) {
+      beginTimer(btnId('warm', next));
+      _st = { kind: 'warm', wi: next, auto: true };
+      return enterMode('prep', { total: PREP_SEC });
+    }
+    stopTimer();
+    if (!all.some(x => !x.done)) toast('Rozgrzewka zrobiona! Czas na serie 💪', 4000);
+  }
+
+  // ── Exercise sets ──
   /** Tap on a set: start its timer (or undo if the set is already done). */
   function startSet(ei, si) {
     const ex = Workout.getSession()?.exercises[ei];
@@ -346,22 +432,28 @@ const App = (() => {
 
     if (ex.done[si]) {                         // undo a finished set
       toggleSet(ei, si);
-      if (_st && _st.ei === ei && _st.si === si) stopTimer();
+      if (_st?.kind === 'ex' && _st.ei === ei && _st.si === si) stopTimer();
       return;
     }
 
-    beep(0.001, 1);                            // unlock audio on this user gesture
-    holdScreen(true);
-    setActiveBtn(ei, si);
-    document.getElementById('set-timer').classList.remove('hidden');
-    _st = { ei, si };
+    beginTimer(btnId('ex', ei, si));
+    _st = { kind: 'ex', ei, si };
     if (Workout.isTimed(ex)) enterMode('prep', { total: PREP_SEC });
     else                     enterMode('work', { total: null });
   }
 
-  /** Finish the running set (button or when a timed set reaches 0). */
+  /** "Start now" during the get-ready countdown. */
+  function skipPrep() {
+    if (_st?.mode !== 'prep') return;
+    const ex = _st.kind === 'warm' ? warmItem(_st.wi) : Workout.getSession()?.exercises[_st.ei];
+    enterMode('work', { total: _st.kind === 'warm' ? warmSec(ex) : ex.duration_sec });
+  }
+
+  /** Finish the running set/item (button, or when a timed one reaches 0). */
   function finishSet(auto = false) {
     if (!_st || (_st.mode !== 'work' && _st.mode !== 'prep')) return;
+    if (_st.kind === 'warm') return finishWarm(auto);
+
     const { ei, si } = _st;
     const ex = Workout.getSession()?.exercises[ei];
     if (!ex) return stopTimer();
@@ -393,11 +485,13 @@ const App = (() => {
 
   function tick() {
     if (!_st) return;
-    const el = document.getElementById('set-timer');
-    const ex = Workout.getSession()?.exercises[_st.ei];
+    const el   = document.getElementById('set-timer');
+    const sess = Workout.getSession();
+    const warm = _st.kind === 'warm';
+    const ex   = warm ? sess?.warmup?.[_st.wi] : sess?.exercises[_st.ei];
     if (!el || !ex) return stopTimer();
 
-    const elapsed = (Date.now() - _st.t0) / 1000;
+    const elapsed   = (Date.now() - _st.t0) / 1000;
     const timedWork = _st.mode === 'work' && _st.total;
     const countdown = _st.mode !== 'work' || timedWork;
     const remaining = countdown ? _st.total - elapsed : null;
@@ -409,7 +503,10 @@ const App = (() => {
     }
 
     if (countdown && remaining <= 0) {
-      if (_st.mode === 'prep') { beep(1000, 300); return enterMode('work', { total: ex.duration_sec }); }
+      if (_st.mode === 'prep') {
+        beep(1000, 300);
+        return enterMode('work', { total: warm ? warmSec(ex) : ex.duration_sec });
+      }
       if (_st.mode === 'work') return finishSet(true);
       // rest over
       beep(1000, 300); buzz([200, 100, 200]);
@@ -419,19 +516,22 @@ const App = (() => {
       return;
     }
 
-    const setLabel = `seria ${_st.si + 1}/${ex.sets}`;
+    const where = warm
+      ? `Rozgrzewka ${_st.wi + 1}/${sess.warmup.length}`
+      : `seria ${_st.si + 1}/${ex.sets}`;
+    const dur = warm ? warmSec(ex) : ex.duration_sec;
     let label, time, sub, btns, pct = null;
     if (_st.mode === 'prep') {
       label = `🎯 Przygotuj się — ${ex.name}`;
       time  = fmtClock(remaining);
-      sub   = `${setLabel} · za chwilę: ${ex.duration_sec} s`;
-      btns  = `<button class="btn btn-success" onclick="App.finishSet()">Start teraz</button>`;
+      sub   = `${where} · za chwilę: ${dur} s`;
+      btns  = `<button class="btn btn-success" onclick="App.skipPrep()">Start teraz</button>`;
       pct   = elapsed / _st.total;
     } else if (_st.mode === 'work') {
       label = `${ex.emoji ?? '💪'} ${ex.name}`;
       time  = fmtClock(timedWork ? remaining : elapsed);
-      sub   = timedWork ? `${setLabel} · utrzymaj ${ex.duration_sec} s` : `${setLabel} · cel: ${ex.reps} powt.`;
-      btns  = `<button class="btn btn-success" onclick="App.finishSet()">✓ Zakończ serię</button>`;
+      sub   = timedWork ? `${where} · ${dur} s` : `${where} · cel: ${ex.reps} powt.`;
+      btns  = `<button class="btn btn-success" onclick="App.finishSet()">${warm ? '✓ Gotowe' : '✓ Zakończ serię'}</button>`;
       pct   = timedWork ? elapsed / _st.total : null;
     } else {
       const n = nextSet(_st.ei);
@@ -444,7 +544,7 @@ const App = (() => {
 
     // Rebuild the DOM only when the phase changes; otherwise just update
     // time/bar, so buttons stay tappable between ticks.
-    const key = `${_st.mode}-${_st.ei}-${_st.si}`;
+    const key = `${_st.kind}-${_st.mode}-${warm ? _st.wi : _st.ei + '.' + _st.si}`;
     el.className = `set-timer st-${_st.mode}`;
     if (el._key !== key) {
       el.innerHTML = `
@@ -597,7 +697,8 @@ const App = (() => {
 
   return {
     goTo, generateWorkout, startWorkout,
-    toggleSet, startSet, finishSet, skipRest, cancelTimer: stopTimer, finishWorkout,
+    toggleSet, startSet, finishSet, skipRest, skipPrep, startWarmup, startWarm,
+    cancelTimer: stopTimer, finishWorkout,
     saveSettings, clearData, updateProgressChart
   };
 })();
