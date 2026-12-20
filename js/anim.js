@@ -11,6 +11,25 @@ const Anim = (() => {
         { head:[152,88], neck:[140,92], hip:[85,96], knee:[57,98], foot:[30,100], elbow:[121,97], hand:[140,102] }
       ]
     },
+    kneepushup: {
+      lines: [['neck','hip'],['hip','knee'],['knee','foot'],['neck','elbow'],['elbow','hand']],
+      frames: [
+        { head:[142,60], neck:[130,66], hip:[95,82], knee:[66,98], foot:[46,84], elbow:[130,86], hand:[130,102] },
+        { head:[142,88], neck:[130,92], hip:[95,96], knee:[66,100], foot:[46,88], elbow:[112,96], hand:[130,102] }
+      ]
+    },
+    armcircles: {
+      lines: [['neck','hip'],['hip','lKnee'],['lKnee','lFoot'],['hip','rKnee'],['rKnee','rFoot'],
+              ['neck','lElbow'],['lElbow','lHand'],['neck','rElbow'],['rElbow','rHand']],
+      frames: [
+        { head:[100,18], neck:[100,32], hip:[100,64], lKnee:[96,84], lFoot:[95,102], rKnee:[104,84], rFoot:[105,102],
+          lElbow:[84,12], lHand:[72,-6], rElbow:[116,12], rHand:[128,-6] },
+        { head:[100,18], neck:[100,32], hip:[100,64], lKnee:[96,84], lFoot:[95,102], rKnee:[104,84], rFoot:[105,102],
+          lElbow:[80,32], lHand:[62,32], rElbow:[120,32], rHand:[138,32] },
+        { head:[100,18], neck:[100,32], hip:[100,64], lKnee:[96,84], lFoot:[95,102], rKnee:[104,84], rFoot:[105,102],
+          lElbow:[84,52], lHand:[72,70], rElbow:[116,52], rHand:[128,70] }
+      ]
+    },
     plank: {
       lines: [['neck','hip'],['hip','knee'],['knee','foot'],['neck','elbow'],['elbow','hand']],
       frames: [
@@ -127,10 +146,13 @@ const Anim = (() => {
     }
   };
 
-  // Fallback: match a free-text (Polish/English) exercise name to an animation id.
+  // Match a free-text (Polish/English) exercise name to an animation id.
+  // Name-based only: the model's own picks proved unreliable.
   const RULES = [
     [/burpee/, 'burpee'],
+    [/pompk\w*.*kolan|kolan.*pompk|knee.*push/, 'kneepushup'],
     [/pompk|push.?up/, 'pushup'],
+    [/krazen\w* (ramion|ramie|rak)|arm circle|wymach\w* ram/, 'armcircles'],
     [/podciag|pull.?up|chin.?up/, 'pullup'],
     [/\bdip|poreczy/, 'dips'],
     [/wykrok|lunge/, 'lunge'],
@@ -155,7 +177,6 @@ const Anim = (() => {
   }
 
   function resolve(ex) {
-    if (ex?.anim && LIB[ex.anim]) return ex.anim;
     const n = norm(ex?.name);
     for (const [re, id] of RULES) if (re.test(n)) return id;
     return null;
