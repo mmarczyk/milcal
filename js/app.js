@@ -183,9 +183,12 @@ const App = (() => {
   function renderGeneratedPlan(plan, container) {
     const exItems = plan.exercises.map(ex => `
       <div class="exercise-item">
-        <div>
-          <div class="ex-name">${ex.emoji ?? ''} ${ex.name}</div>
-          <div class="ex-desc">${ex.tip ?? ''}</div>
+        <div class="ex-main">
+          ${Anim.html(ex, { size: 84 })}
+          <div>
+            <div class="ex-name">${ex.emoji ?? ''} ${ex.name}</div>
+            <div class="ex-desc">${ex.tip ?? ''}</div>
+          </div>
         </div>
         <div class="ex-sets">${ex.sets}×${ex.reps}<br><span style="color:var(--muted);font-size:.7rem">${ex.rest_sec}s odpocz.</span></div>
       </div>`).join('');
@@ -197,7 +200,7 @@ const App = (() => {
 
         ${plan.warmup?.length ? `
           <p style="color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.5px;margin-bottom:.4rem">Rozgrzewka</p>
-          ${plan.warmup.map(w => `<div class="exercise-item"><div>${w.emoji} ${w.name}</div><div class="ex-sets">${w.duration_sec}s</div></div>`).join('')}
+          ${plan.warmup.map(w => `<div class="exercise-item"><div class="ex-main">${Anim.html(w, { size: 84 })}<div>${w.emoji} ${w.name}</div></div><div class="ex-sets">${w.duration_sec}s</div></div>`).join('')}
           <hr style="border-color:var(--border);margin:.75rem 0">
         ` : ''}
 
@@ -207,7 +210,7 @@ const App = (() => {
         ${plan.cooldown?.length ? `
           <hr style="border-color:var(--border);margin:.75rem 0">
           <p style="color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.5px;margin-bottom:.4rem">Schładzanie</p>
-          ${plan.cooldown.map(c => `<div class="exercise-item"><div>${c.emoji} ${c.name}</div><div class="ex-sets">${c.duration_sec}s</div></div>`).join('')}
+          ${plan.cooldown.map(c => `<div class="exercise-item"><div class="ex-main">${Anim.html(c, { size: 84 })}<div>${c.emoji} ${c.name}</div></div><div class="ex-sets">${c.duration_sec}s</div></div>`).join('')}
         ` : ''}
 
         ${plan.motivation ? `
@@ -239,7 +242,7 @@ const App = (() => {
       <div class="ex-tracker">
         <div class="ex-tracker-header">
           <div>
-            <div class="ex-visual">${ex.emoji}</div>
+            <div class="ex-visual">${Anim.html(ex, { size: 200 }) || ex.emoji}</div>
             <div class="ex-tracker-name">${ex.name}</div>
             <div class="ex-tracker-target">${ex.sets} serie × ${ex.reps} powt. · ${ex.rest_sec}s przerwy</div>
           </div>

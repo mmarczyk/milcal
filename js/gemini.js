@@ -1,5 +1,6 @@
 /* Gemini API client */
 const Gemini = (() => {
+  const ANIM_IDS = () => (typeof Anim !== 'undefined' ? Anim.ids.join(', ') : '');
   const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
   async function generate(prompt, { apiKey, model = 'gemini-3.5-flash-lite' } = {}) {
@@ -40,12 +41,13 @@ Odpowiedz TYLKO i wyłącznie poprawnym JSON (bez markdown, bez komentarzy):
   "name": "Nazwa treningu",
   "duration_min": ${duration},
   "warmup": [
-    { "name": "Nazwa ćwiczenia", "duration_sec": 30, "emoji": "🔥" }
+    { "name": "Nazwa ćwiczenia", "duration_sec": 30, "emoji": "🔥", "anim": "jack" }
   ],
   "exercises": [
     {
       "name": "Nazwa ćwiczenia po polsku",
       "emoji": "💪",
+      "anim": "pushup",
       "sets": 3,
       "reps": 10,
       "rest_sec": 60,
@@ -57,6 +59,8 @@ Odpowiedz TYLKO i wyłącznie poprawnym JSON (bez markdown, bez komentarzy):
   ],
   "motivation": "Krótkie wojskowe motto na dziś"
 }
+
+Pole "anim" to animacja pokazywana użytkownikowi. Wybierz JEDNĄ wartość z listy: ${ANIM_IDS()} — tę, która najlepiej pasuje do ćwiczenia, albo pomiń pole, jeśli żadna nie pasuje. Preferuj ćwiczenia, do których pasuje któraś animacja. Nazwa ćwiczenia ma być prosta i jednoznaczna (np. "Pompki", "Przysiady", "Wykroki").
 
 Ważne: emoji powinny być dobrane do ćwiczenia. Pompki=💪, podciąganie=🏋️, przysiady=🦵, brzuszki=🔥, plank=⚔️, burpee=💥, dipy=🤜, wspięcia=🦶, deska boczna=🛡️`;
   }

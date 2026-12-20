@@ -21,6 +21,7 @@ const Workout = (() => {
       exercises: plan.exercises.map(ex => ({
         name:     ex.name,
         emoji:    ex.emoji,
+        anim:     ex.anim,
         sets:     ex.sets,
         reps:     ex.reps,
         rest_sec: ex.rest_sec,

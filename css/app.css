@@ -350,3 +350,11 @@ select option { background: var(--bg2); }
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ── EXERCISE ANIMATIONS ─────────────────────────── */
+.anim-svg { color: var(--accent); background: var(--bg2); border-radius: 8px; flex-shrink: 0; max-width: 100%; }
+.anim-svg .head { fill: var(--accent); stroke: none; }
+.anim-svg .ground, .anim-svg .bar, .anim-svg .extra line { stroke: var(--border); stroke-width: 3; stroke-linecap: round; }
+.ex-main { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.ex-visual .anim-svg { display: block; margin: 0 auto; }
+@media (prefers-reduced-motion: reduce) { .anim-svg animate { display: none; } }
